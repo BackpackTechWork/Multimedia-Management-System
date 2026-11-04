@@ -75,9 +75,15 @@ test('ProRes video gets a real thumbnail, H.264/AAC preview, byte ranges and sha
 
     const first = await get('media/17?shareToken=secret');
     assert.equal(first.status, 202);
-    assert.equal((await first.json()).state, 'processing');
+    const processing = await first.json();
+    assert.equal(processing.state, 'processing');
+    assert.equal(processing.phase, 'converting');
+    assert.equal(typeof processing.elapsedSeconds, 'number');
     // Wait for the actual scheduled job rather than using timing-dependent sleeps.
     await Promise.all([...service.jobs.values()].map(job => job.promise));
+    const conversion = [...service.jobs.values()].find(job => job.phase === 'converting');
+    assert.ok(Number.isFinite(conversion.progress), 'FFmpeg reports numeric conversion progress');
+    assert.ok(conversion.progress >= 0 && conversion.progress <= 99);
     const ready = await get('media/17?shareToken=secret');
     assert.equal(ready.status, 200);
     const result = await ready.json();
@@ -153,6 +159,37 @@ test('audio-only browser playback requests the compatible video and preserves th
     assert.equal(loaded, 1);
     assert.match(video.src, /compatible=1&shareToken=secret/);
     assert.equal(w.document.getElementById('video-compatible-btn').hidden, true);
+  } finally { dom.window.close(); }
+});
+
+test('video status distinguishes queued work from percentage conversion progress', async () => {
+  const dom = new JSDOM('<div id="preview-metadata" data-file-id="17" data-type="video"></div><video id="video-player"></video><button id="video-compatible-btn"></button><span id="video-preview-status"></span>', {
+    url: 'https://drive.test/preview/video/17', runScripts: 'outside-only'
+  });
+  const w = dom.window;
+  await new Promise(resolve => w.document.addEventListener('DOMContentLoaded', resolve, { once: true }));
+  const video = w.document.querySelector('video');
+  video.pause = () => {};
+  video.load = () => {};
+  let poll;
+  w.setTimeout = callback => { poll = callback; return 1; };
+  let reply = { state: 'processing', phase: 'queued', progress: null, elapsedSeconds: 0 };
+  w.fetch = async () => ({ ok: true, json: async () => reply });
+  try {
+    w.eval(fs.readFileSync(path.join(root, 'public/js/preview.js'), 'utf8'));
+    w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
+    w.document.getElementById('video-compatible-btn').click();
+    await new Promise(resolve => setImmediate(resolve));
+    const status = w.document.getElementById('video-preview-status');
+    assert.match(status.textContent, /Waiting for another video/);
+    reply = { state: 'processing', phase: 'converting', progress: 45, elapsedSeconds: 127 };
+    await poll();
+    assert.match(status.textContent, /45% complete/);
+    assert.match(status.textContent, /2m 7s/);
+    reply = { state: 'failed' };
+    await poll();
+    assert.match(status.textContent, /Could not prepare/);
+    assert.equal(w.document.getElementById('video-compatible-btn').disabled, false);
   } finally { dom.window.close(); }
 });
 

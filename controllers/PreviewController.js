@@ -346,6 +346,9 @@ class PreviewController {
         ? `&shareToken=${encodeURIComponent(req.query.shareToken)}` : '';
       return res.status(result.state === 'processing' ? 202 : result.state === 'failed' ? 422 : 200).json({
         state: result.state,
+        ...(result.state === 'processing' ? {
+          phase: result.phase, progress: result.progress, elapsedSeconds: result.elapsedSeconds
+        } : {}),
         ...(result.state === 'ready' ? { url: `/preview/stream/${file.id}?compatible=1${token}` } : {})
       });
     } catch {
@@ -371,8 +374,11 @@ class PreviewController {
         try {
           const generated = await mediaPreviewService.thumbnail(file, storageService.storageRoot, size);
           filePath = path.relative(storageService.storageRoot, generated);
-        } catch {
-          return res.status(415).send('Thumbnail unavailable');
+        } catch (error) {
+          console.warn(`Thumbnail unavailable for file ${file.id}:`, error.code || '', error.message);
+          res.setHeader('Cache-Control', 'private, no-store');
+          res.setHeader('Retry-After', '60');
+          return res.status(503).send('Thumbnail generation is unavailable. Please try again later.');
         }
       }
       derived = true;

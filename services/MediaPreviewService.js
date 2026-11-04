@@ -25,11 +25,30 @@ class MediaPreviewService {
     return { source, output };
   }
 
-  run(args, timeout) {
+  run(args, timeout, onProgress) {
     return new Promise((resolve, reject) => {
       const executable = process.env.FFMPEG_PATH || require('ffmpeg-static');
-      execFile(executable, args, { windowsHide: true, timeout, maxBuffer: 1024 * 1024 },
+      const child = execFile(executable, args, { windowsHide: true, timeout, maxBuffer: 1024 * 1024 },
         (error) => error ? reject(error) : resolve());
+      if (!onProgress) return;
+      let duration;
+      let metadata = '';
+      let pending = '';
+      child.stderr.on('data', chunk => {
+        if (duration) return;
+        metadata = (metadata + chunk.toString()).slice(-8192);
+        const match = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(metadata);
+        if (match) duration = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+      });
+      child.stdout.on('data', chunk => {
+        pending += chunk.toString();
+        const lines = pending.split(/\r?\n/);
+        pending = lines.pop();
+        for (const line of lines) {
+          const match = /^out_time_us=(\d+)$/.exec(line);
+          if (match && duration) onProgress(Math.min(99, Math.max(0, Math.floor(Number(match[1]) / (duration * 10000)))));
+        }
+      });
     });
   }
 
@@ -39,13 +58,19 @@ class MediaPreviewService {
     if (existing && (existing.state === 'processing'
       || (existing.state === 'failed' && Date.now() - existing.finished < 60000))) return existing;
     if (this.pending.length >= 32) throw new Error('Media preview queue is busy');
-    const job = { state: 'processing' };
+    const job = { state: 'processing', phase: 'queued', progress: null };
     job.promise = new Promise(resolve => {
       this.pending.push({ lane, run: async () => {
-        try { await work(); job.state = 'ready'; }
+        job.phase = lane === 'video' ? 'converting' : 'generating';
+        job.started = Date.now();
+        try { await work(job); job.state = 'ready'; }
         catch (error) {
           job.state = 'failed';
-          console.warn('Media preview generation failed:', error.code || 'unsupported media');
+          job.error = error;
+          console.warn('Media preview generation failed:', {
+            lane, code: error.code,
+            detail: (error.stderr || error.message || 'Unknown error').trim().slice(-2000)
+          });
         }
         finally { job.finished = Date.now(); resolve(); }
       } });
@@ -94,7 +119,7 @@ class MediaPreviewService {
       }
     }));
     await job.promise;
-    if (job.state !== 'ready') throw new Error('Thumbnail unavailable');
+    if (job.state !== 'ready') throw job.error || new Error('Thumbnail unavailable');
     return output;
   }
 
@@ -102,14 +127,17 @@ class MediaPreviewService {
     const { source, output } = await this.target(file, storageRoot, 'mp4');
     if (fs.existsSync(output)) return { state: 'ready', path: output };
     if (!start) return { state: 'missing' };
-    const job = this.schedule(output, () => this.atomic(output, temporary => this.run([
-      ...inputOptions, '-i', source, '-map', '0:v:0', '-map', '0:a:0?',
+    const job = this.schedule(output, job => this.atomic(output, temporary => this.run([
+      ...inputOptions, '-loglevel', 'info', '-nostats', '-progress', 'pipe:1',
+      '-i', source, '-map', '0:v:0', '-map', '0:a:0?',
       '-vf', 'scale=trunc(min(iw\\,1280)/2)*2:-2',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
       '-threads', '2', '-c:a', 'aac', '-ac', '2', '-b:a', '128k',
       '-movflags', '+faststart', '-f', 'mp4', temporary
-    ], 30 * 60 * 1000)), 'video');
-    return { state: job.state, ...(job.state === 'ready' ? { path: output } : {}) };
+    ], 30 * 60 * 1000, progress => { job.progress = progress; })), 'video');
+    return { state: job.state, phase: job.phase, progress: job.progress,
+      elapsedSeconds: job.started ? Math.floor((Date.now() - job.started) / 1000) : 0,
+      ...(job.state === 'ready' ? { path: output } : {}) };
   }
 }
 

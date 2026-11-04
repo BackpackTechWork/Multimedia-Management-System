@@ -38,7 +38,18 @@ document.addEventListener('DOMContentLoaded', async () => {
           const response = await fetch(endpoint, { signal: controller.signal });
           const result = await response.json();
           if (!response.ok || result.state === 'failed') throw new Error('Preview unavailable');
-          if (result.state === 'processing') { timer = setTimeout(poll, 2000); return; }
+          if (result.state === 'processing') {
+            if (result.phase === 'queued') {
+              status.textContent = 'Waiting for another video preview to finish…';
+            } else {
+              const progress = Number.isFinite(result.progress) ? ` ${result.progress}% complete.` : '';
+              const seconds = Number.isFinite(result.elapsedSeconds) ? result.elapsedSeconds : 0;
+              const elapsed = seconds >= 60 ? ` Running for ${Math.floor(seconds / 60)}m ${seconds % 60}s.` : '';
+              status.textContent = `Converting video preview.${progress}${elapsed} You can leave this page and return later.`;
+            }
+            timer = setTimeout(poll, 2000);
+            return;
+          }
           if (result.state !== 'ready' || !result.url) throw new Error('Invalid preview response');
           compatible = true;
           video.addEventListener('loadedmetadata', () => {

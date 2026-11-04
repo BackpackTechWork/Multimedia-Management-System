@@ -39,6 +39,25 @@ Clone the repository and run:
 npm install
 ```
 
+Newer npm versions may report unreviewed dependency install scripts. The
+`allowScripts` policy in `package.json` approves the specific installed versions
+of FFmpeg, sharp, bcrypt, and esbuild needed by this project. The optional
+core-js and es5-ext announcement scripts and unused server-side canvas build
+are disabled (PDF previews render in the browser). These approvals do not
+mean that npm audit vulnerabilities have been fixed.
+
+After installing on the server, check the actual native executables and modules:
+
+```powershell
+npm run check:runtime
+```
+
+If a check fails because setup scripts were skipped, run
+`npm rebuild ffmpeg-static sharp bcrypt --foreground-scripts`, then repeat the
+check. Restart the application after deployment. Keep security upgrades in the
+tested lockfile; avoid running `npm audit fix --force` directly on the server,
+because it can change major versions or downgrade dependencies.
+
 ### 3. Environment Configuration
 Copy `.env.example` to `.env` and fill in your database credentials:
 ```bash
@@ -62,6 +81,9 @@ file/share authorization as the original, and can be regenerated after clearing
 this cache. Allow extra disk space for these copies. Media generation runs one
 conversion and one thumbnail job at a time to limit CPU use. Changing the source
 invalidates its generated cache.
+The preview reports whether it is waiting in the queue or converting, with
+percentage progress when the source duration is available. Conversion continues
+after the preview page closes, while the server process stays running.
 
 Set `EVERYONE_FILES_ENABLED=true` to show **Everyone’s files** to all signed-in
 users after restarting the server. Each person appears as a folder containing
