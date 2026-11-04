@@ -210,8 +210,14 @@
 
   <!-- 6. VIDEO PREVIEW -->
   <% } else if (type === 'video') { %>
-    <div class="w-full max-w-4xl bg-black rounded-xl overflow-hidden shadow-md border border-gray-200">
-      <video src="<%= streamUrl %>" controls preload="metadata" playsinline class="w-full max-h-[75vh]" autoplay></video>
+    <div class="w-full max-w-4xl">
+      <div class="bg-black rounded-xl overflow-hidden shadow-md border border-gray-200">
+        <video id="video-player" src="<%= streamUrl %>" controls preload="auto" playsinline class="w-full max-h-[75vh]" autoplay></video>
+      </div>
+      <div class="mt-3 flex flex-wrap items-center gap-3 text-sm">
+        <button id="video-compatible-btn" type="button" class="bg-white border border-gray-200 rounded-lg px-3 py-2 text-gray-700">Picture missing? Use compatible preview</button>
+        <span id="video-preview-status" role="status" aria-live="polite" class="text-gray-600"></span>
+      </div>
     </div>
 
   <!-- 7. AUDIO PREVIEW -->
@@ -361,7 +367,7 @@
             <a id="zip-modal-download" href="#" class="bg-blue-600 text-white py-1.5 px-3 rounded-lg text-xs font-semibold hover:bg-blue-700 transition flex items-center gap-1.5 shadow-sm">
               <i class="bi bi-download"></i> Download
             </a>
-            <button onclick="closePreview()" class="text-gray-400 hover:text-gray-600 transition text-lg leading-none p-1">
+            <button id="zip-preview-close" class="text-gray-400 hover:text-gray-600 transition text-lg leading-none p-1">
               <i class="bi bi-x-lg"></i>
             </button>
           </div>
@@ -750,6 +756,8 @@
           document.getElementById('zip-modal-iframe').src = '';
           document.getElementById('zip-modal-code').textContent = '';
         };
+
+        document.getElementById('zip-preview-close').addEventListener('click', () => window.closePreview());
 
         // Esc key closes modal
         window.addEventListener('keydown', (e) => {

@@ -55,7 +55,7 @@
       <% if (locals.userRootFolders && userRootFolders.length > 0) { %>
         <details id="sidebar-my-drive-group" class="sidebar-group" open>
           <summary class="sidebar-link <%= locals.tab === 'my-drive' ? 'active' : '' %> list-none flex items-center justify-between !p-0 select-none">
-            <a href="/" class="sidebar-folder-drop-target flex items-center gap-2 flex-1 px-4 py-2.5 cursor-pointer" onclick="event.stopPropagation();" data-id="" data-type="folder" data-name="My Drive">
+            <a href="/" class="sidebar-folder-drop-target flex items-center gap-2 flex-1 px-4 py-2.5 cursor-pointer" data-stop-propagation data-id="" data-type="folder" data-name="My Drive">
               <i class="bi bi-hdd-fill text-lg"></i>
               <span>My Drive</span>
             </a>

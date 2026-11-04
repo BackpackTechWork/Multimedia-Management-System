@@ -214,7 +214,7 @@
 
     <!-- Upload new version selector -->
     <div class="mb-4 bg-gray-50 border border-dashed border-gray-300 rounded-lg p-4 flex flex-col items-center justify-center">
-      <button onclick="document.getElementById('version-upload-input').click()" class="bg-brand-teal text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-brand-teal-dark transition">
+      <button id="version-upload-btn" class="bg-brand-teal text-white px-4 py-2 rounded-lg text-xs font-semibold hover:bg-brand-teal-dark transition">
         Upload New Version
       </button>
       <input type="file" id="version-upload-input" class="hidden">
@@ -1020,6 +1020,15 @@
     // --- VERSION HISTORY VIEW ENGINE ---
     const versionsBtn = document.getElementById('detail-versions-btn');
     const versionUploadInput = document.getElementById('version-upload-input');
+    document.getElementById('version-upload-btn')?.addEventListener('click', () => versionUploadInput?.click());
+    document.getElementById('versions-list-body')?.addEventListener('click', event => {
+      const button = event.target.closest('button[data-version-action]');
+      if (!button) return;
+      const versionId = Number(button.dataset.versionId);
+      if (!Number.isSafeInteger(versionId) || versionId <= 0) return;
+      if (button.dataset.versionAction === 'restore') window.restoreVersion(versionId);
+      else if (button.dataset.versionAction === 'delete') window.deleteVersion(versionId);
+    });
     
     if (versionsBtn) {
       versionsBtn.addEventListener('click', () => {
@@ -1048,8 +1057,8 @@
                   <td class="p-3 text-gray-500">${window.formatBytes ? window.formatBytes(v.size) : v.size}</td>
                   <td class="p-3 text-gray-500">${new Date(v.uploadedAt).toLocaleString()}</td>
                   <td class="p-3 text-right">
-                    <button onclick="restoreVersion(${v.id})" class="text-brand-teal hover:underline font-semibold mr-3">Restore</button>
-                    <button onclick="deleteVersion(${v.id})" class="text-red-500 hover:underline">Delete</button>
+                    <button data-version-action="restore" data-version-id="${Number(v.id)}" class="text-brand-teal hover:underline font-semibold mr-3">Restore</button>
+                    <button data-version-action="delete" data-version-id="${Number(v.id)}" class="text-red-500 hover:underline">Delete</button>
                   </td>
                 </tr>
               `;

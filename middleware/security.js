@@ -46,6 +46,7 @@ const helmetConfig = helmet({
         "blob:",
         "https://static.cloudflareinsights.com"
       ], // Cloudflare injects its Web Analytics beacon when Browser Insights is enabled.
+      scriptSrcAttr: ["'none'"], // Event handlers are registered with addEventListener.
       connectSrc: ["'self'", "https://cloudflareinsights.com"],
       styleSrc: ["'self'", "'unsafe-inline'"], // unsafe-inline needed for inline styling/attributes
       imgSrc: ["'self'", "data:", "blob:"], // data: needed for SVG previews

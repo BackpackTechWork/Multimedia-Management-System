@@ -51,7 +51,7 @@
           <aside class="profile-user-card bg-white border border-gray-200 rounded-2xl p-6 shadow-sm flex flex-col items-center text-center select-none">
             <div class="relative overflow-hidden bg-brand-teal/10 text-brand-teal w-20 h-20 rounded-full flex items-center justify-center font-bold text-3xl mb-4 shadow-sm border border-brand-teal/20">
               <%= (locals.userName || 'U').charAt(0).toUpperCase() %>
-              <img data-blobatar-gaze src="/auth/avatars/<%= locals.userId %>" alt="Your profile picture" class="absolute inset-0 w-full h-full object-cover" onerror="this.remove()">
+              <img data-blobatar-gaze src="/auth/avatars/<%= locals.userId %>" alt="Your profile picture" class="absolute inset-0 w-full h-full object-cover">
             </div>
             <h3 class="font-bold text-gray-800 text-lg break-all"><%= locals.userName %></h3>
             <span class="text-xs text-gray-400 mt-0.5 break-all"><%= locals.userEmail %></span>

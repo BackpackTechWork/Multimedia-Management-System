@@ -93,7 +93,7 @@
                       <span>Edit</span>
                     </a>
                     <% if (user.id !== locals.userId) { %>
-                      <form action="/admin/users/delete" method="POST" class="inline" onsubmit="return confirm('Delete this user account? Files owned by this user may become orphaned unless they are deleted separately.');">
+                      <form action="/admin/users/delete" method="POST" class="inline" data-confirm-user-delete>
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <input type="hidden" name="userId" value="<%= user.id %>">
                         <button type="submit" class="text-red-600 hover:text-red-700 font-semibold">Delete</button>
@@ -112,4 +112,11 @@
   </main>
 </div>
 
+<script>
+  document.querySelectorAll('[data-confirm-user-delete]').forEach(form => {
+    form.addEventListener('submit', event => {
+      if (!confirm('Delete this user account? Files owned by this user may become orphaned unless they are deleted separately.')) event.preventDefault();
+    });
+  });
+</script>
 <%- include('../partials/footer') %>

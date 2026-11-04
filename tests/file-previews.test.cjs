@@ -40,6 +40,26 @@ test('local image previews infer missing MIME types and release object URLs', as
   assert.deepEqual(revoked, ['blob:local-file']);
   assert.equal(host.children.length, 0);
 });
+
+test('video cards use server thumbnails without loading an undecodable video', async () => {
+  const { render, host } = setup();
+  const preview = render(host, { name: 'movie.mov', mimeType: 'video/quicktime', url: '/preview/stream/7?shareToken=secret' });
+  await preview.ready;
+  assert.equal(host.children[0].tagName, 'img');
+  assert.equal(host.children[0].src, '/preview/stream/7?shareToken=secret&thumbnail=400');
+  preview.dispose();
+  assert.equal(host.children.length, 0);
+});
+
+test('missing image thumbnails retry the original before showing a fallback', async () => {
+  const { render, host } = setup();
+  await render(host, { name: 'photo.png', mimeType: 'image/png', url: '/preview/stream/7' }).ready;
+  const image = host.children[0];
+  image.listeners.error();
+  assert.equal(image.src, '/preview/stream/7');
+  image.listeners.error();
+  assert.match(host.children[0].textContent, /Preview unavailable/);
+});
 test('text previews are bounded and render HTML as inert text', async () => {
   const { render, host } = setup();
   let range;

@@ -9,6 +9,7 @@ const folderRepository = require('../repositories/FolderRepository');
 const shareRepository = require('../repositories/ShareRepository');
 const storageService = require('../services/StorageService');
 const fileChecksumService = require('../services/FileChecksumService');
+const mediaPreviewService = require('../services/MediaPreviewService');
 const { buildContentDisposition } = require('../utils/contentDisposition');
 
 function parseByteRange(rangeHeader, fileSize) {
@@ -65,17 +66,6 @@ async function handleFileStreamError(res, err, stream = null) {
 
   console.error(err);
   return res.status(500).send('Error reading file');
-}
-
-function serveThumbnailPlaceholder(res) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
-<rect width="200" height="200" fill="#f3f4f6"/>
-<path d="M44 139l33-39 25 29 15-18 39 28H44z" fill="#d1d5db"/>
-<circle cx="73" cy="69" r="16" fill="#d1d5db"/>
-</svg>`;
-  res.setHeader('Content-Type', 'image/svg+xml');
-  res.setHeader('Cache-Control', 'private, max-age=60');
-  return res.status(200).send(svg);
 }
 
 class PreviewController {
@@ -345,19 +335,55 @@ class PreviewController {
     return this.renderPreview(req, res, 'audio', file);
   }
 
+  async prepareVideo(req, res) {
+    const file = await this.checkAccess(req, parseInt(req.params.id), { recordRecent: false });
+    if (!file) return res.status(403).send('Access Denied');
+    if (!file.mimeType?.startsWith('video/')) return res.status(415).json({ state: 'failed' });
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      const result = await mediaPreviewService.compatible(file, storageService.storageRoot);
+      const token = typeof req.query.shareToken === 'string'
+        ? `&shareToken=${encodeURIComponent(req.query.shareToken)}` : '';
+      return res.status(result.state === 'processing' ? 202 : result.state === 'failed' ? 422 : 200).json({
+        state: result.state,
+        ...(result.state === 'ready' ? { url: `/preview/stream/${file.id}?compatible=1${token}` } : {})
+      });
+    } catch {
+      return res.status(503).json({ state: 'failed', message: 'Video preview is unavailable. Please try again later.' });
+    }
+  }
+
   async serveRawStream(req, res) {
     const file = await this.checkAccess(req, parseInt(req.params.id), { recordRecent: false });
     if (!file) return res.status(403).send('Access Denied');
 
     let filePath = file.path;
+    let derived = false;
+    let contentType = file.mimeType;
     if (req.query.thumbnail) {
-      const size = parseInt(req.query.thumbnail, 10);
+      const size = Number(req.query.thumbnail);
+      if (![200, 400].includes(size)) return res.status(400).send('Invalid thumbnail size');
+      if (!/^(image|video)\//.test(file.mimeType || '')) return res.status(415).send('No thumbnail for this file type');
       const thumbPath = storageService.getThumbnailPath(file.filename, size);
       if (await this.fileExists(thumbPath)) {
         filePath = path.relative(storageService.storageRoot, thumbPath).replace(/\\/g, '/');
       } else {
-        return serveThumbnailPlaceholder(res);
+        try {
+          const generated = await mediaPreviewService.thumbnail(file, storageService.storageRoot, size);
+          filePath = path.relative(storageService.storageRoot, generated);
+        } catch {
+          return res.status(415).send('Thumbnail unavailable');
+        }
       }
+      derived = true;
+      contentType = 'image/jpeg';
+    } else if (req.query.compatible === '1') {
+      if (!file.mimeType?.startsWith('video/')) return res.status(415).send('Not a video');
+      const result = await mediaPreviewService.compatible(file, storageService.storageRoot, { start: false });
+      if (result.state !== 'ready') return res.status(404).send('Video preview is not ready');
+      filePath = path.relative(storageService.storageRoot, result.path);
+      derived = true;
+      contentType = 'video/mp4';
     }
 
     const fullPath = path.join(storageService.storageRoot, filePath);
@@ -370,7 +396,6 @@ class PreviewController {
       return handleFileStreamError(res, err);
     }
 
-    const contentType = req.query.thumbnail ? 'image/jpeg' : file.mimeType;
     res.setHeader('Content-Type', contentType);
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Accel-Buffering', 'no');
@@ -393,18 +418,20 @@ class PreviewController {
       const { start, end } = parsedRange;
       const chunksize = (end - start) + 1;
       
-      const fileStream = fileChecksumService.createReadStreamWithHydration(file, fullPath, fs, {
+      const streamOptions = {
         start,
         end,
         highWaterMark: 1024 * 1024
-      });
+      };
+      const fileStream = derived ? fs.createReadStream(fullPath, streamOptions)
+        : fileChecksumService.createReadStreamWithHydration(file, fullPath, fs, streamOptions);
       fileStream.file = file;
       fileStream.on('error', err => handleFileStreamError(res, err, fileStream));
       const headers = {
         'Content-Range': `bytes ${start}-${end}/${fileSize}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': chunksize,
-        'Content-Type': file.mimeType,
+        'Content-Type': contentType,
       };
       if (contentDisposition) {
         headers['Content-Disposition'] = contentDisposition;
@@ -417,7 +444,7 @@ class PreviewController {
       });
       fileStream.pipe(res);
     } else {
-      const fileStream = req.query.thumbnail
+      const fileStream = derived
         ? fs.createReadStream(fullPath)
         : fileChecksumService.createReadStreamWithHydration(file, fullPath, fs, {
           highWaterMark: 1024 * 1024

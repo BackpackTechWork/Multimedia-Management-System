@@ -17,17 +17,21 @@
     let objectUrl;
     let pdfTask;
     let media;
+    let mediaReady = Promise.resolve();
+    let finishMedia = () => {};
     const controller = new AbortController();
     const name = file.name || '';
     const ext = name.split('.').pop().toLowerCase();
     const inferredMime = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4' };
-    const mime = file.mimeType || file.blob?.type || inferredMime[ext] || '';
+    const providedMime = file.mimeType || file.blob?.type;
+    const mime = providedMime && providedMime !== 'application/octet-stream' ? providedMime : inferredMime[ext] || '';
     const kind = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video'
       : mime.startsWith('audio/') ? 'audio' : (ext === 'pdf' || mime === 'application/pdf') ? 'pdf'
       : (mime.startsWith('text/') || textExtensions.has(ext)) ? 'text' : 'other';
     host.replaceChildren();
     host.classList.add('file-preview-surface');
     const fallback = (message = 'Preview unavailable') => {
+      finishMedia();
       if (disposed) return;
       host.replaceChildren();
       const label = document.createElement('span');
@@ -42,18 +46,28 @@
     const source = () => file.blob ? (objectUrl ||= URL.createObjectURL(file.blob)) : file.url;
     async function render() {
       if (kind === 'image' || kind === 'video' || (kind === 'audio' && interactive)) {
-        media = document.createElement(kind === 'image' ? 'img' : kind);
-        if (kind === 'image') media.alt = name;
+        const thumbnail = !interactive && !file.blob && (kind === 'image' || kind === 'video');
+        media = document.createElement(kind === 'image' || thumbnail ? 'img' : kind);
+        mediaReady = new Promise(resolve => { finishMedia = resolve; });
+        media.addEventListener(thumbnail || kind === 'image' ? 'load' : 'loadeddata', () => finishMedia(), { once: true });
+        if (kind === 'image' || thumbnail) media.alt = name;
         else {
           media.controls = interactive;
           media.preload = 'metadata';
           media.setAttribute('aria-label', name);
           if (kind === 'video') { media.muted = !interactive; media.playsInline = true; }
         }
-        media.addEventListener('error', () => fallback(), { once: true });
+        let triedOriginal = false;
+        media.addEventListener('error', () => {
+          if (disposed) return;
+          if (thumbnail && kind === 'image' && !triedOriginal) {
+            triedOriginal = true;
+            media.src = source();
+          } else fallback();
+        });
         let mediaSource = source();
-        if (kind === 'image' && !interactive && !file.blob) mediaSource += `${mediaSource.includes('?') ? '&' : '?'}thumbnail=400`;
-        if (kind === 'video' && !interactive) mediaSource += '#t=0.1';
+        if (thumbnail) mediaSource += `${mediaSource.includes('?') ? '&' : '?'}thumbnail=400`;
+        if (kind === 'video' && !interactive && file.blob) mediaSource += '#t=0.1';
         media.src = mediaSource;
         host.append(media);
       } else if (kind === 'pdf') {
@@ -106,9 +120,10 @@
       } else fallback(kind === 'audio' ? 'Audio file' : interactive ? 'No inline preview for this format' : 'Open file to preview');
     }
     const ready = render().catch(() => fallback());
-    return { ready, dispose() {
+    return { ready, settled: ready.then(() => mediaReady), dispose() {
+      finishMedia();
       disposed = true; controller.abort();
-      if (media && kind !== 'image') { media.pause(); media.removeAttribute('src'); media.load(); }
+      if (media && typeof media.pause === 'function') { media.pause(); media.removeAttribute('src'); media.load(); }
       pdfTask?.destroy().catch(() => {});
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       host.replaceChildren();
@@ -124,7 +139,7 @@
       const preview = window.renderFilePreview(host, { name: host.dataset.previewName,
         mimeType: host.dataset.previewMime, url: host.dataset.previewSource, size: Number(host.dataset.previewSize) });
       host._filePreview = preview;
-      preview.ready.finally(() => { running--; drain(); });
+      preview.settled.finally(() => { running--; drain(); });
     }
   }
   const observer = new IntersectionObserver(entries => {

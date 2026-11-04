@@ -22,10 +22,11 @@ router.get('/code/:id', (req, res) => previewController.previewCode(req, res));
 router.get('/design/:id', (req, res) => previewController.previewDesign(req, res));
 router.get('/unsupported/:id', (req, res) => previewController.previewUnsupported(req, res));
 router.get('/video/:id', (req, res) => previewController.previewVideo(req, res));
+router.get('/media/:id', (req, res, next) => previewController.prepareVideo(req, res).catch(next));
 router.get('/audio/:id', (req, res) => previewController.previewAudio(req, res));
 router.get('/zip/:id', (req, res) => previewController.previewZip(req, res));
 router.get('/zip-entry/:id', (req, res) => previewController.serveZipEntry(req, res));
 
-router.get('/stream/:id', (req, res) => previewController.serveRawStream(req, res));
+router.get('/stream/:id', (req, res, next) => previewController.serveRawStream(req, res).catch(next));
 
 module.exports = router;

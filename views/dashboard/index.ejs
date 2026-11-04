@@ -188,7 +188,7 @@
                       class="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-gray-600 shadow-sm border border-gray-200 hover:text-brand-teal hover:border-brand-teal transition"
                       title="Open folder"
                       aria-label="Open <%= folder.name %>"
-                      onclick="event.stopPropagation();"
+                      data-stop-propagation
                     >
                       <i class="bi bi-folder2-open"></i>
                     </a>
@@ -245,7 +245,7 @@
                       class="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-gray-600 shadow-sm border border-gray-200 hover:text-brand-teal hover:border-brand-teal transition"
                       title="Preview file"
                       aria-label="Preview <%= file.originalName %>"
-                      onclick="event.stopPropagation();"
+                      data-stop-propagation
                     >
                       <i class="bi bi-eye"></i>
                     </a>
@@ -301,7 +301,7 @@
                 class="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-gray-600 shadow-sm border border-gray-200 hover:text-brand-teal hover:border-brand-teal transition"
                 title="Open folder"
                 aria-label="Open <%= folder.name %>"
-                onclick="event.stopPropagation();"
+                data-stop-propagation
               >
                 <i class="bi bi-folder2-open"></i>
               </a>
@@ -362,7 +362,7 @@
                 class="absolute right-2 top-2 z-10 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-white/95 text-gray-600 shadow-sm border border-gray-200 hover:text-brand-teal hover:border-brand-teal transition"
                 title="Preview file"
                 aria-label="Preview <%= file.originalName %>"
-                onclick="event.stopPropagation();"
+                data-stop-propagation
               >
                 <i class="bi bi-eye"></i>
               </a>

@@ -48,6 +48,9 @@ window.playNotificationSound = function() {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('[data-stop-propagation]').forEach(element => {
+    element.addEventListener('click', event => event.stopPropagation());
+  });
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
   const currentTab = window.driveContext?.tab || 'my-drive';
   const isTrashTab = currentTab === 'trash';

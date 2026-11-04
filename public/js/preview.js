@@ -8,6 +8,69 @@ document.addEventListener('DOMContentLoaded', async () => {
   const fileName = previewDataEl.dataset.name;
   const streamUrl = previewDataEl.dataset.streamUrl || `/preview/stream/${fileId}`;
 
+  if (fileType === 'video') {
+    const video = document.getElementById('video-player');
+    const button = document.getElementById('video-compatible-btn');
+    const status = document.getElementById('video-preview-status');
+    let converting = false;
+    let compatible = false;
+    let stopped = false;
+    let timer;
+    const controller = new AbortController();
+    window.addEventListener('pagehide', () => {
+      stopped = true;
+      clearTimeout(timer);
+      controller.abort();
+    }, { once: true });
+    async function useCompatible() {
+      if (!video || converting || compatible || stopped) return;
+      converting = true;
+      button.disabled = true;
+      const time = video.currentTime || 0;
+      video.pause();
+      status.textContent = 'Preparing a compatible video preview. Large videos may take a few minutes…';
+      const endpoint = new URL(streamUrl, window.location.origin);
+      endpoint.pathname = `/preview/media/${encodeURIComponent(fileId)}`;
+      endpoint.searchParams.delete('compatible');
+      const poll = async () => {
+        if (stopped) return;
+        try {
+          const response = await fetch(endpoint, { signal: controller.signal });
+          const result = await response.json();
+          if (!response.ok || result.state === 'failed') throw new Error('Preview unavailable');
+          if (result.state === 'processing') { timer = setTimeout(poll, 2000); return; }
+          if (result.state !== 'ready' || !result.url) throw new Error('Invalid preview response');
+          compatible = true;
+          video.addEventListener('loadedmetadata', () => {
+            if (time && Number.isFinite(video.duration)) video.currentTime = Math.min(time, video.duration);
+            video.play().catch(() => {});
+          }, { once: true });
+          video.src = result.url;
+          video.load();
+          button.hidden = true;
+          status.textContent = 'Playing compatible preview.';
+        } catch {
+          if (stopped) return;
+          status.textContent = 'Could not prepare this video preview. Download the original to watch it, or try again.';
+          button.disabled = false;
+          converting = false;
+        }
+      };
+      await poll();
+    }
+    button?.addEventListener('click', useCompatible);
+    video?.addEventListener('error', () => {
+      if (compatible) status.textContent = 'This browser could not play the preview. Download the original to watch it.';
+      else useCompatible();
+    });
+    // Some browsers accept the audio track without reporting a video decode error.
+    const checkPicture = () => { if (video.readyState >= 2 && !video.videoWidth) useCompatible(); };
+    video?.addEventListener('loadeddata', checkPicture);
+    video?.addEventListener('playing', checkPicture);
+    if (video?.error) useCompatible();
+    else if (video) checkPicture();
+  }
+
   // 1. IMAGE PREVIEW (LightGallery)
   if (fileType === 'image') {
     const lgEl = document.getElementById('lightgallery-container');

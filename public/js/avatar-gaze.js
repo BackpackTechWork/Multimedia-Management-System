@@ -45,6 +45,8 @@
   reducedMotion.addEventListener('change', schedule);
 
   document.querySelectorAll('img[data-blobatar-gaze]').forEach(async image => {
+    image.addEventListener('error', () => image.remove(), { once: true });
+    if (image.complete && !image.naturalWidth) { image.remove(); return; }
     try {
       if (!responses.has(image.src)) {
         responses.set(image.src, fetch(image.src, { credentials: 'same-origin' }).then(async response => {

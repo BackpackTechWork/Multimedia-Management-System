@@ -14,6 +14,7 @@ A self-hosted file management application built with Node.js, Express.js, EJS, T
 - **MySQL Full-Text Search**: Fast matches on files based on FULLTEXT indexes.
 - **Asynchronous Work Queue**: Background runner (using a database-backed table) to compile ZIP archives, process folder clones, and crop image thumbnails using `sharp`.
 - **Completely Self-Hosted**: Zero CDN scripts. All fonts (Inter), icons (Bootstrap Icons), and viewers (marked, lightgallery, PDF.js, excel-viewer, js-beautify) are hosted locally.
+- **Compatible Video Previews**: Native playback with an on-demand H.264/AAC MP4 fallback, plus server-generated video thumbnails. Original downloads are preserved.
 
 ---
 
@@ -50,6 +51,17 @@ For installations where `STORAGE_ROOT` is a slower NAS or mounted drive, set
 under `public/`, because Express serves that directory without file-level
 authorization. `JOB_CONCURRENCY` controls how many users' finalize and media
 jobs can run together (the default is 4).
+
+Video conversion uses the FFmpeg binary installed by `ffmpeg-static`. Set
+`FFMPEG_PATH` to an absolute executable path to use a system installation instead.
+If a video plays sound without a picture, the preview attempts a compatible copy;
+**Picture missing? Use compatible preview** also starts it manually. The first
+conversion can take several minutes. Converted MP4s and missing image/video
+thumbnails are cached privately in `STORAGE_ROOT/.thumbnails`, require the same
+file/share authorization as the original, and can be regenerated after clearing
+this cache. Allow extra disk space for these copies. Media generation runs one
+conversion and one thumbnail job at a time to limit CPU use. Changing the source
+invalidates its generated cache.
 
 Set `EVERYONE_FILES_ENABLED=true` to show **Everyone’s files** to all signed-in
 users after restarting the server. Each person appears as a folder containing
