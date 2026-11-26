@@ -1593,6 +1593,30 @@ document.addEventListener('DOMContentLoaded', () => {
   const restoredUploadItemsById = new Map();
   let uploadNavigationLocked = false;
   let lastBlockedNavigationNoticeAt = 0;
+  let uploadListingDirty = false;
+  let uploadListingRefreshTimer = null;
+
+  function scheduleUploadListingRefresh() {
+    if (!uploadListingDirty || uploadListingRefreshTimer !== null) return;
+    uploadListingRefreshTimer = setTimeout(() => {
+      uploadListingRefreshTimer = null;
+      // Never interrupt a transfer, including one started after this timer.
+      if (uploadInProgress || hasRefreshSensitiveUploads()) return;
+      window.location.reload();
+    }, 250);
+  }
+
+  function markUploadAvailable() {
+    uploadListingDirty = true;
+    scheduleUploadListingRefresh();
+  }
+
+  window.addEventListener('harbor:upload-synced', event => {
+    const uploadId = event.detail?.uploadId;
+    if (!uploadId) return;
+    removePendingUploadIds([uploadId]);
+    markUploadAvailable();
+  });
 
   function hasRefreshSensitiveUploads() {
     const currentTransferActive = uploadInProgress && uploadQueue.some(item =>
@@ -1602,6 +1626,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function syncUploadNavigationLock() {
+    scheduleUploadListingRefresh();
     const locked = hasRefreshSensitiveUploads();
     if (locked === uploadNavigationLocked) return;
     uploadNavigationLocked = locked;
@@ -2470,6 +2495,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
           if (status.completed) {
             completed += 1;
+            if (!item.available) {
+              item.available = true;
+              markUploadAvailable();
+            }
             setUploadItemState(file, 'complete', 100, { deferSummary: true });
             restoredUploadItemsById.delete(record.uploadId);
             removePendingUploadFingerprint(fingerprint);
@@ -2531,7 +2560,7 @@ document.addEventListener('DOMContentLoaded', () => {
         restoredStreamingUploadsActive = false;
         syncUploadNavigationLock();
         uploadProgressModal?.classList.add('hidden');
-        setTimeout(() => window.location.reload(), 500);
+        scheduleUploadListingRefresh();
         return;
       }
 
@@ -2542,7 +2571,7 @@ document.addEventListener('DOMContentLoaded', () => {
         && connectionErrors === 0;
       if (internalProcessingOnly) {
         uploadProgressModal?.classList.add('hidden');
-        restoredUploadPollTimer = setTimeout(poll, 5000);
+        restoredUploadPollTimer = setTimeout(poll, 1000);
         return;
       }
 
@@ -2564,7 +2593,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (connectionErrors > 0) details = 'Could not reach the server; checking again automatically';
       updateProgress(percent, details, { force: true });
 
-      restoredUploadPollTimer = setTimeout(poll, 5000);
+      restoredUploadPollTimer = setTimeout(poll, processing > 0 ? 1000 : 5000);
     };
 
     await poll();
@@ -3037,16 +3066,15 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function completeVisibleUploadSession() {
-    await playUploadSuccessSound();
     finishUploadSession();
     uploadProgressModal?.classList.add('hidden');
     showDriveToast('Upload complete', 'success');
 
-    // Keep storage promotion invisible. This poll refreshes the listing once
-    // every staged file is available, without exposing an internal sync state.
+    // Check availability immediately; notification audio must not delay it.
     restorePendingUploadStatus().catch(err => {
       console.warn('Could not monitor completed uploads:', err);
     });
+    void playUploadSuccessSound();
   }
 
   function showProgressModal() {
@@ -3122,6 +3150,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (statusData.completed) {
         uploadCompleted = true;
         clearUploadIdentity(file);
+        markUploadAvailable();
         return { completed: true };
       }
       if (statusData.processing) {
