@@ -100,12 +100,14 @@ test('real Express routes enforce state, persist sessions, rotate IDs, and keep 
   let exchanges = 0;
   let denied = false;
   let enabled = true;
+  let identity = { id: 10, name: 'Nasreen', email: 'nasreen@example.com' };
   const ums = new UmsAuthService({ getConfig: () => enabled ? settings : null,
     fetchImpl: async () => { exchanges++; return { ok: !denied,
-      json: async () => ({ user: { id: 10, name: 'Nasreen', email: 'nasreen@example.com' } }) }; } });
-  const users = { resolveUmsUser: async () => ({ id: 6, name: 'Nasreen', email: 'nasreen@example.com', role: 'super_admin' }) };
+      json: async () => ({ user: identity }) }; } });
+  const accounts = repositoryHarness([{ id: 6, name: 'Nasreen', email: 'nasreen@example.com',
+    role: 'super_admin', umsUserId: null, passwordHash: 'existing-password-hash' }]);
   const controller = load('controllers/UmsAuthController.js', {
-    '../services/UmsAuthService': ums, '../repositories/UserRepository': users
+    '../services/UmsAuthService': ums, '../repositories/UserRepository': accounts.repo
   });
   const auth = { renderLogin: (req, res) => res.render('auth/login', { returnTo: null }),
     handleLogin: (req, res) => res.send('password login available') };
@@ -170,6 +172,28 @@ test('real Express routes enforce state, persist sessions, rotate IDs, and keep 
   const failure = await get(`/auth/ums/callback?state=${rejected.state}&code=code`, rejected.cookie);
   assert.equal(failure.status, 503);
   assert.equal((await (await get('/whoami', rejected.cookie)).json()).userId, undefined);
+  denied = false;
+  identity = { id: 29, name: 'New UMS user', email: 'new@example.com', role: 'super_admin' };
+  const signup = await begin('/recent');
+  const created = await get(`/auth/ums/callback?state=${signup.state}&code=code`, signup.cookie);
+  assert.equal(created.status, 302);
+  assert.equal(created.headers.get('location'), '/recent');
+  assert.notEqual(cookieOf(created), signup.cookie);
+  const newSession = await (await get('/whoami', cookieOf(created))).json();
+  const newAccount = accounts.rows().find(row => row.umsUserId === '29');
+  assert.ok(newAccount);
+  assert.equal(newAccount.role, 'user');
+  assert.equal(newSession.userId, newAccount.id);
+  assert.equal(newSession.userRole, 'user');
+  assert.equal(newSession.userName, identity.name);
+  assert.equal(newSession.userEmail, identity.email);
+  assert.match(newAccount.passwordHash, /^\$2[aby]\$/);
+  assert.deepEqual(accounts.stats(), [{ userId: newAccount.id,
+    totalFiles: 0, totalFolders: 0, totalSize: 0 }]);
+  const repeat = await begin();
+  assert.equal((await get(`/auth/ums/callback?state=${repeat.state}&code=code`, repeat.cookie)).status, 302);
+  assert.equal(accounts.rows().length, 2);
+  assert.equal(accounts.stats().length, 1);
   const enabledLogin = await get('/auth/login');
   assert.match(await enabledLogin.text(), /Sign in with UMS/);
   enabled = false;
