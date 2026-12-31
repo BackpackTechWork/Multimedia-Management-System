@@ -1,11 +1,11 @@
 <%- include('../partials/header') %>
 
-<div class="flex-1 flex items-center justify-center md:justify-start p-6 sm:p-12 md:pl-20 lg:pl-32 bg-cover bg-center bg-no-repeat" style="background-image: url('/harbor-drive.png');">
-  <div class="auth-card w-full max-w-md p-6 sm:p-8 bg-white/95 backdrop-blur-sm border border-white/20 shadow-2xl rounded-2xl select-none">
+<div class="flex-1 flex items-center justify-center md:justify-start p-4 sm:px-12 md:pl-20 lg:pl-32 bg-cover bg-center bg-no-repeat" style="background-image: url('/harbor-drive.png');">
+  <div class="auth-card w-full max-w-md p-5 sm:px-8 sm:py-6 bg-white/95 backdrop-blur-sm border border-white/20 shadow-2xl rounded-2xl select-none">
 
-    <div class="flex flex-col items-center gap-2 mb-8">
-      <img src="/web-app-manifest-512x512.png" alt="Harbor Drive" class="h-16 w-16 rounded-2xl shadow-md object-cover">
-      <h2 class="text-2xl font-bold tracking-tight text-gray-800 mt-2">
+    <div class="flex flex-col items-center gap-1 mb-4">
+      <img src="/web-app-manifest-512x512.png" alt="Harbor Drive" class="h-12 w-12 rounded-2xl shadow-md object-cover">
+      <h2 class="text-2xl font-bold tracking-tight text-gray-800 mt-1">
         Welcome to Harbor Drive
       </h2>
       <p class="text-xs text-gray-400">Sign in to manage your files</p>
@@ -13,12 +13,12 @@
 
     <div id="alert-container">
       <% if (locals.error) { %>
-        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg relative mb-6 text-sm" role="alert">
+        <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-lg relative mb-4 text-sm" role="alert">
           <span><%= error %></span>
         </div>
       <% } %>
       <% if (locals.success) { %>
-        <div class="bg-green-50 border border-brand-teal text-green-700 px-4 py-3 rounded-lg relative mb-6 text-sm" role="alert">
+        <div class="bg-green-50 border border-brand-teal text-green-700 px-4 py-2 rounded-lg relative mb-4 text-sm" role="alert">
           <span><%= success %></span>
         </div>
       <% } %>
@@ -33,7 +33,7 @@
       <div class="ums-sign-in-divider"><span>or sign in with email</span></div>
     <% } %>
 
-    <form action="/auth/login" method="POST" class="flex flex-col gap-5 text-sm">
+    <form action="/auth/login" method="POST" class="flex flex-col gap-3 text-sm">
       <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <% if (locals.returnTo) { %>
         <input type="hidden" name="returnTo" value="<%= returnTo %>">
@@ -72,7 +72,7 @@
         </div>
       </div>
 
-      <div class="flex items-center justify-between mt-1">
+      <div class="flex items-center justify-between">
         <label class="flex items-center gap-2 text-xs font-semibold text-gray-500 cursor-pointer">
           <input type="checkbox" name="rememberMe" class="rounded text-brand-teal focus:ring-brand-teal border-gray-300">
           <span>Remember login session</span>
@@ -81,13 +81,13 @@
 
       <button 
         type="submit" 
-        class="w-full bg-brand-teal text-white py-3 rounded-lg font-bold shadow-md hover:bg-brand-teal-dark active:scale-[0.98] transition duration-200 mt-2"
+        class="w-full bg-brand-teal text-white py-2.5 rounded-lg font-bold shadow-md hover:bg-brand-teal-dark active:scale-[0.98] transition duration-200"
       >
         Sign In
       </button>
     </form>
 
-    <button type="button" data-pwa-install hidden class="mt-4 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white py-2.5 text-sm font-semibold text-gray-700 transition hover:border-brand-teal hover:bg-gray-50 hover:text-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70">
+    <button type="button" data-pwa-install hidden class="mt-3 w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white py-2.5 text-sm font-semibold text-gray-700 transition hover:border-brand-teal hover:bg-gray-50 hover:text-brand-teal focus:outline-none focus:ring-2 focus:ring-brand-teal focus:ring-offset-2 disabled:cursor-wait disabled:opacity-70">
       <i class="bi bi-download text-base text-brand-teal" aria-hidden="true"></i>
       <span data-pwa-install-label>Install Harbor Drive</span>
     </button>
